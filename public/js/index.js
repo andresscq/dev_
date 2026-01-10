@@ -25,17 +25,40 @@ function formatWhatsappNumber(phone) {
 
   let clean = phone.replace(/\D/g, "");
 
-  // Si empieza con 0 → Ecuador
   if (clean.startsWith("0")) {
     clean = "593" + clean.substring(1);
   }
 
-  // Si tiene 9 dígitos y no empieza con 593
   if (!clean.startsWith("593") && clean.length === 9) {
     clean = "593" + clean;
   }
 
   return clean;
+}
+
+// ❤️ Registrar interés en el backend (Postgres)
+async function registerInterest(materialId) {
+  try {
+    const response = await fetch("/api/interests", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: "Bearer " + token,
+      },
+      body: JSON.stringify({
+        materialId,
+      }),
+    });
+
+    if (!response.ok) {
+      alert("Error al registrar interés");
+      return;
+    }
+
+    alert("Interés registrado correctamente ✅");
+  } catch (error) {
+    console.error("Error registrando interés", error);
+  }
 }
 
 // 📥 Cargar materiales
@@ -68,19 +91,26 @@ async function loadMaterials() {
         <h3>${m.title}</h3>
         <p><strong>Categoría:</strong> ${m.category}</p>
         <p><strong>Ubicación:</strong> ${m.location}</p>
-        <p>${m.description || ""}</p>
+        <p><strong>Descripción:</strong> ${m.description || ""}</p>
         <p>
           <strong>Contacto:</strong>
           ${m.user ? `${m.user.name} - ${m.user.phone}` : "No disponible"}
         </p>
+        <br>
 
         ${
           whatsappLink
             ? `<a href="${whatsappLink}" target="_blank">
-                 <button class="interest-btn">Me interesa</button>
+                 <button class="interest-btn">WhatsApp</button>
                </a>`
             : ""
         }
+
+        <button 
+          class="interest-btn save-interest-btn" 
+          data-id="${m._id}">
+          Me interesa
+        </button>
 
         ${
           isOwner
@@ -166,19 +196,25 @@ async function searchMaterials() {
         <h3>${m.title}</h3>
         <p><strong>Categoría:</strong> ${m.category}</p>
         <p><strong>Ubicación:</strong> ${m.location}</p>
-        <p>${m.description || ""}</p>
+        <p><strong>Descripción: </strong> ${m.description || ""}</p>
         <p>
           <strong>Contacto:</strong>
           ${m.user ? `${m.user.name} - ${m.user.phone}` : "No disponible"}
         </p>
-
+        <br>
         ${
           whatsappLink
             ? `<a href="${whatsappLink}" target="_blank">
-                 <button class="interest-btn">Me interesa</button>
+                 <button class="interest-btn">WhatsApp</button>
                </a>`
             : ""
         }
+
+        <button 
+          class="interest-btn save-interest-btn" 
+          data-id="${m._id}">
+          Me interesa
+        </button>
 
         ${
           isOwner
@@ -194,30 +230,37 @@ async function searchMaterials() {
   }
 }
 
-// 🗑️ Eliminar material (solo dueño)
+// 🗑️ Eliminar + ❤️ Interés (delegación de eventos)
 list.addEventListener("click", async (e) => {
-  if (!e.target.classList.contains("delete-btn")) return;
+  // Eliminar
+  if (e.target.classList.contains("delete-btn")) {
+    const materialId = e.target.dataset.id;
 
-  const materialId = e.target.dataset.id;
+    if (!confirm("¿Seguro que deseas eliminar este material?")) return;
 
-  if (!confirm("¿Seguro que deseas eliminar este material?")) return;
+    try {
+      const response = await fetch(`/api/materials/${materialId}`, {
+        method: "DELETE",
+        headers: {
+          Authorization: "Bearer " + token,
+        },
+      });
 
-  try {
-    const response = await fetch(`/api/materials/${materialId}`, {
-      method: "DELETE",
-      headers: {
-        Authorization: "Bearer " + token,
-      },
-    });
+      if (!response.ok) {
+        alert("No puedes eliminar este material");
+        return;
+      }
 
-    if (!response.ok) {
-      alert("No puedes eliminar este material");
-      return;
+      loadMaterials();
+    } catch (error) {
+      console.error("Error al eliminar material", error);
     }
+  }
 
-    loadMaterials();
-  } catch (error) {
-    console.error("Error al eliminar material", error);
+  // Registrar interés
+  if (e.target.classList.contains("save-interest-btn")) {
+    const materialId = e.target.dataset.id;
+    registerInterest(materialId);
   }
 });
 
